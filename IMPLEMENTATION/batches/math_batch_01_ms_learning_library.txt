@@ -1,0 +1,306 @@
+MATH STUDIO IMPLEMENTATION — STAGED SPECIFICATION
+BATCH 01 OF 05 — MS LEARNING LIBRARY
+====================================
+
+Submit after Batch 00. Implement the folder/catalog/per-function/per-symbol executable .ms learning library.
+
+GLOBAL RULES FOR EVERY BATCH
+- Work in the supplied Math Studio project; do not create a separate demo app or replace the evaluator.
+- Re-open the exact current project source before edits. The ZIP contains source contents; a ZIP listing alone is only metadata.
+- Preserve completed work from earlier batches and preserve user data.
+- Do not claim a feature/test is complete unless implemented and verified.
+- The corrected full specification is `math.txt`; this file is only the assigned scope below.
+
+IMPORTANT CROSS-BATCH TECHNICAL DECISIONS
+- Supplied ZIP includes actual source files. Extract/read them; do not call the archive an index-only package.
+- `readSimple()` in the supplied v16 `src/engine/mathScript.ts` has no duplicate opening-brace condition; do not refactor based on that false report.
+- The current `evaluateWorksheet()` is synchronous. V1 JavaScript execution supports async/await inside JS; the MS-to-JS bridge is synchronous-only and must reject Promise/thenable returns clearly.
+- Only explicitly host-exposed named synchronous exports are callable from MS. No JS-to-MS callback/API is allowed. No broad general-purpose permission model is required; network is denied by default and packages are build-time allowlisted.
+
+2. LEARNING LIBRARY — VISIBLE FOLDER AND FILE STRUCTURE
+-----------------------------------------------------------------------
+
+Create a real learning library inside the Math Studio workspace. Use the existing Explorer tree and normal .ms files so learners can open, read, edit, run, duplicate, and export the material. Folder names and filenames should be clear, stable, and language-neutral where possible. Display translated folder/file descriptions in the UI if the current model supports it.
+
+Required suggested tree (you may improve names, but preserve all subject coverage):
+
+Learning Library/
+  00 - Start Here/
+    README.ms
+    MS Language Quick Start.ms
+    Comments Variables and Values.ms
+    Functions and Return Values.ms
+    Conditions and Loops.ms
+    Imports and Reusable Modules.ms
+    Arrays Matrices and Tensors.ms
+    Dictionaries and Indexing.ms
+    Units and Angle Modes.ms
+  01 - Symbols and Operators/
+    Powers and Roots/
+    Arithmetic Operators/
+    Equality and Relations/
+    Fractions and Algebraic Notation/
+    Grouping and Parentheses/
+    Sets and Logic/
+    Greek Letters and Relations/
+    Arabic Symbols and Commands/
+  02 - Core Mathematics Functions/
+    Arithmetic and Number Theory/
+    Powers Roots and Absolute Values/
+    Logarithms and Exponentials/
+    Trigonometry and Hyperbolic Functions/
+    Algebra Polynomial and Equation Solvers/
+    Calculus Limits and Series/
+    Differential Equations/
+    Matrices Vectors and Linear Algebra/
+    Statistics and Descriptive Analysis/
+  03 - Geometry and Graphing/
+    2D Points Lines and Shapes/
+    Area Perimeter and Distance/
+    3D Solids and Vectors/
+    Surfaces and 2D 3D Plots/
+  04 - Physics/
+    Physical Constants and Units/
+    Kinematics/
+    Forces and Newton Laws/
+    Work Energy and Momentum/
+    Gravitation/
+    Electricity and Power/
+    Dimensional Analysis and Unit Conversion/
+  05 - Chemistry/
+    Reaction Equations/
+    Ideal Gas Law/
+    Moles and Molarity/
+    pH and Gibbs Energy/
+  06 - Machine Learning and AI/
+    Activation Functions/
+    Loss Functions/
+    Normalization and Standardization/
+    Train Test Split and Confusion Matrix/
+    Metrics Precision Recall F1 Accuracy/
+    Linear Regression Ridge and OLS/
+    K Means Clustering/
+    Training Trace and Loss Curves/
+  07 - Statistics and Data Science/
+    Covariance Correlation and Percentiles/
+    Moving Average and EWMA/
+    Missing Data/
+    Probability Distributions PDF and CDF/
+    Histograms and Descriptive Statistics/
+  08 - Economics and Finance/
+    Present and Future Value/
+    Payment NPV and IRR/
+    CAGR Annuity and Elasticity/
+    ROI Break Even and CPI/
+    Inequality Gini and Lorenz Curve/
+  09 - Text and CSV/
+    Unicode and Arabic Text/
+    String Functions/
+    Tokenization Word Frequency and TF IDF/
+    CSV Parsing and Export/
+  10 - Cryptography and Encoding/
+    Classical Ciphers - Educational Only/
+    Base64 and Hex Encoding/
+    Hashing and HMAC/
+    Modular Arithmetic and RSA Demonstration/
+    AES GCM Demonstration/
+  11 - Image and Matrix Processing/
+    Image Matrix Basics/
+    Crop Resize and Flip/
+    Threshold and Normalization/
+    Convolution and Sobel Edges/
+    Histograms/
+  12 - JavaScript Programming/
+    JavaScript Quick Start.js
+    Variables Functions and Scope.js
+    Arrays Objects and Destructuring.js
+    Classes and Instances.js
+    Modules and Exports.js
+    Async and Promises.js
+    Error Handling.js
+    External Library Example.js (only when the library is actually available to the runtime)
+    MS Calls JavaScript.ms
+  13 - Challenges and Tests/
+    01 - Beginner/
+    02 - Intermediate/
+    03 - Advanced/
+    04 - Mathematics/
+    05 - Physics and Chemistry/
+    06 - ML and Data Science/
+    07 - JavaScript/
+
+The final library must be comprehensive, not a small showcase. Generate one dedicated MS example file for every callable built-in function covered by the supported function catalog, and one dedicated MS example file for every palette symbol item. Shared introductory/topic worksheets may be added, but must not replace the per-function/per-symbol files. For JavaScript, provide focused example files covering every major language/runtime feature listed in Section 6.
+
+Stable inventory and coverage manifest
+--------------------------------------
+Create a single machine-readable learning catalog/manifest (for example src/data/learningCatalog.ts) that records:
+- stable item ID;
+- category/folder ID;
+- item kind: function, operator, symbol, constant, formula, MS language feature, or JavaScript feature;
+- canonical name and aliases;
+- actual source location/registration source;
+- signature/argument description where applicable;
+- example file path;
+- related exercise IDs;
+- support status: implemented, partial/limited, or not implemented.
+
+Use the manifest to detect missing examples. Add a coverage checker/test that proves every source-defined symbol palette item and every selected registered callable has a corresponding lesson path. Do not hand-maintain two drifting inventories.
+
+Use these existing definitions as the baseline inventory:
+- src/data/symbols.ts contains 13 palette categories and 160 palette items in the supplied source. Categories: powers (15), operators (8), grouping (1), division/algebra/complex (18), calculus (12), logs-trig (12), sets (11), geometry (18), matrices/arrays (12), physics (14), chemistry (11), relations/Greek (15), Arabic (13). Keep the category membership and source identity in sync with SYMBOL_CATEGORIES.
+- FUNCTION_REFERENCE and FORMULA_TEMPLATES in the same file are existing documentation examples. Expand and link them; do not duplicate them into an unrelated second catalog.
+- src/engine/dataFunctions.ts currently exports DATA_FUNCTIONS, with groups described below. Use the actual export object as ground truth (including aliases), not just README text.
+- The main evaluator exposes Math.js functions and the native JavaScript Math namespace through its worksheet scope. Catalog the intentionally supported public functions for learners. Do not blindly list every internal/private library implementation detail.
+
+-----------------------------------------------------------------------
+3. REQUIREMENTS FOR EACH MS FUNCTION / SYMBOL LESSON FILE
+-----------------------------------------------------------------------
+
+Every file must be executable as a normal Math Studio worksheet. It must use actual project syntax and actual currently available names. Do not invent functions or silently assume that a formula has a dedicated built-in solver.
+
+Use the following consistent structure in every lesson:
+1. A clear title and learning objective.
+2. What the function/symbol/formula means, written in plain English and Arabic where the app supports localized descriptions.
+3. Exact syntax/signature and meaning of each argument. State optional arguments and defaults only when verified in code.
+4. The mathematical definition or the meaning of the symbol, including domain/range, unit, indexing, or angle-mode behavior when relevant.
+5. A smallest possible example.
+6. A worked example with comments that explain every meaningful line.
+7. At least one example of a realistic/composed use with other MS features.
+8. Expected result(s), displayed in comments or metadata and verified by running the worksheet in the real engine.
+9. Boundary/invalid-input example when applicable. Explain whether the engine returns an error, unresolved symbolic result, warning, or supported numeric result.
+10. A link/reference to the related challenge(s), if available.
+
+Formatting and correctness rules
+--------------------------------
+- Use valid .ms syntax. Use // for explanatory line comments. A line beginning with # is used by the editor as a section heading; do not use # as an ordinary inline code comment.
+- Use the current Math Studio spelling, case, and argument order. For example, use sigmoid(x), not a made-up alias. Preserve documented aliases such as loss_curve where supported.
+- Never state that a function is implemented merely because it appears in a symbol palette or formula template. Check whether the evaluator actually supports it. If a palette item is a notation-only symbol, teach its insertion/meaning and show a valid context in which it can be used; clearly label unsupported executable syntax rather than inventing an evaluator result.
+- Distinguish a general expression evaluated by Math.js from a dedicated Math Studio extension.
+- Explain DEG/RAD/GRAD behavior for trigonometric examples. Ensure examples state the expected angle mode or use an unambiguous unit-aware input.
+- Explain zero-based bracket indexing and one-based sequence subscripts where relevant. Explain tensor shape and rank without flattening multidimensional examples.
+- Keep arrays/matrices at their actual size. Do not replace an arbitrary-size 3×5 example with a fixed 2×2/3×3 assumption.
+- Keep mathematical symbol previews, executable source, and comments conceptually aligned.
+- Avoid huge one-file encyclopedias. Each per-function/per-symbol program should teach one item and be short enough to run/inspect independently.
+- Reuse the project's existing Arabic/English terminology and preserve RTL friendliness in UI labels.
+
+Recommended standard layout inside an individual file
+-----------------------------------------------------
+
+// 1. Purpose and definition
+// 2. Syntax and arguments
+// 3. Basic example
+basicResult = ...
+
+// 4. Step-by-step annotated example
+inputValue = ...
+result = functionName(inputValue)
+
+// 5. Real use / composition
+...
+
+// 6. Expected behavior and edge cases
+...
+
+Do not add pseudo-code or prose in a place where the MS evaluator will try to execute it. Keep explanations as valid // comments or editor section headings.
+
+Specific required example: sigmoid
+----------------------------------
+Create a dedicated file such as:
+Learning Library/06 - Machine Learning and AI/Activation Functions/sigmoid.ms
+
+It must demonstrate both the built-in function and how a learner can write an equivalent scalar MS function. For example (verify against the real evaluator):
+
+// Built-in sigmoid: 1 / (1 + e^(-x))
+zero = sigmoid(0)
+positive = sigmoid(2)
+negative = sigmoid(-2)
+
+// Build the scalar function in MS using the supported math namespace.
+func sigmoidFromScratch(x) {
+  return 1 / (1 + math.exp(-x))
+}
+
+customZero = sigmoidFromScratch(0)
+customPositive = sigmoidFromScratch(2)
+
+// Built-in function supports element-wise list/matrix inputs.
+values = sigmoid([-1, 0, 1])
+
+Expected values (compare numerically, not as formatted text):
+- sigmoid(0) = 0.5
+- sigmoid(2) is approximately 0.8807970779778823
+- sigmoid(-2) is approximately 0.11920292202211755
+- sigmoid([-1,0,1]) has the same list shape and values approximately [0.2689414213699951, 0.5, 0.7310585786300049].
+
+If a particular MS user-defined function cannot accept an array in the current engine, keep the custom implementation scalar and explain that built-in sigmoid has list/matrix mapping support. Do not overstate MS user-function behavior.
+
+-----------------------------------------------------------------------
+4. REQUIRED FUNCTIONAL COVERAGE
+-----------------------------------------------------------------------
+
+The following lists are the current v16 baseline. The implementing AI must verify actual exports and evaluator wiring before writing examples, retain aliases, and update this inventory if the source has changed.
+
+A. Existing custom ML / AI functions (src/engine/dataFunctions.ts)
+- Activations: sigmoid, relu, leaky_relu, elu, gelu, softmax.
+- Losses: mse, mae, huber, cross_entropy, bce.
+- Data preparation: normalize, standardize, zscore, train_test_split.
+- Classification metrics: confusion_matrix, accuracy, precision, recall, f1.
+- Regression/model helpers: linear_fit, ridge_fit, ols_summary.
+- Clustering/training: kmeans, training_trace, loss_curve (alias of training_trace).
+- Explain `confusion_matrix` orientation correctly: rows are actual classes and columns are predicted classes, as described in the current project documentation.
+- Explain training_trace/loss_curve output as the actual epoch/loss series returned by this implementation; do not promise a full neural-network trainer.
+
+B. Existing custom statistics/data-science functions
+- covariance, corr, percentile, moving_avg, ewma, dropna, fillna, pdf, cdf.
+- Also cover the evaluator-level statistical helpers: sum, prod/product, mean/average/avg, median, mode, variance, std/stddev, quantile, cumsum, min, max.
+- Explain population-vs-sample behavior, accepted percentile/quantile scale, supported probability distribution names/parameters, and missing-value conventions directly from the implementation. Do not infer a statistical convention without checking the code.
+
+C. Existing custom economics/finance functions
+- pv, fv, npv, irr, pmt, cagr, annuity, elasticity, roi, break_even, CPI_index, gini, lorenz_points.
+- Document the current spreadsheet sign convention for PV/FV/PMT functions and the fact that npv uses the first cash flow at t=0 (check the implementation/README).
+- Include invalid-domain cases and financial assumptions; avoid presenting educational helpers as professional accounting advice.
+
+D. Existing text and language functions
+- len, lower, upper, trim, split, join, substr, replace, contains, starts_with, ends_with, regex_match, tokenize, word_freq, tfidf_vec.
+- Explicitly test Unicode/Arabic behavior. The implementation uses Unicode-aware tokenization and code-point-aware string handling in some operations; state exactly what is verified.
+
+E. Existing cryptography and encoding functions
+- Classical educational ciphers: caesar_encrypt, caesar_decrypt, vigenere_encrypt, vigenere_decrypt, affine_encrypt, affine_decrypt, xor_cipher, xor_decipher, rail_fence_encrypt, rail_fence_decrypt.
+- Encoding: base64_encode, base64_decode, hex_encode, hex_decode.
+- Hash/MAC: sha256, sha512, hmac_sha256, blake3.
+- Modular arithmetic/demo RSA: mod_pow, mod_inverse, rsa_keygen_demo, rsa_encrypt_demo, rsa_decrypt_demo.
+- Worksheet AES demo: aes_gcm_encrypt, aes_gcm_decrypt.
+- Clearly label classical ciphers, toy RSA, and the worksheet AES-GCM passphrase scheme as educational demonstrations only. Do not describe them as production-secure cryptography. Document deterministic/demo nonce behavior and key derivation exactly as implemented.
+- Data Lab's Web Crypto AES-256-GCM/RSA-OAEP-2048 features are separate UI flows. Do not conflate them with the worksheet demo functions.
+
+F. CSV functions
+- to_csv, parse_csv, plus the UI helper exports parseCsv and toCsv where they are used by components.
+- Cover quoted fields, delimiters, line endings, blank cells, BOM option, and Arabic/Excel workflows.
+
+G. Image/matrix worksheet functions
+- crop, resize, flip, threshold, normalize_matrix, convolution2d, edge_sobel, histogram.
+- Document rectangular-matrix requirements, index origin, output dimensions, interpolation/correlation behavior, zero padding, and invalid inputs based on code.
+- Explain that image import/export/conversion also exists in Data Lab UI and that large-image limits/warnings are UI constraints, not a reason to silently truncate.
+
+H. Core math and symbolic functions
+- Cover all supported mathematical names already surfaced by the engine, symbol palette, FUNCTION_REFERENCE, and autocomplete, including arithmetic, abs, roots, powers, logs, trigonometric and hyperbolic functions, combinatorics, gcd/lcm/modulo/primality, statistics, matrix operations, sums/products, derivatives, integrals, limits, equation solving, inequalities, sets, polynomial factor/expand/division/base conversions, and supported differential equations.
+- Include specific symbolic helper commands implemented in src/engine/symbolic.ts: gauss, partfrac, taylor, maclaurin, polygcd, polylcm. Verify their public parser/evaluator names and arguments before writing lessons.
+- Do not claim that the ODE solver handles every ODE. The current documented subset is bounded (first-order linear constant-coefficient with supported forcing, and second-order homogeneous linear constant-coefficient forms). Unsupported forms must be shown as explicit diagnostics, not a fabricated solution.
+- Explain unresolved free variables and equations correctly. A symbolic expression with unbound variables is not a successful numeric result.
+
+I. Geometry and 3D functions / commands
+- Cover the public geometry commands actually recognized by src/engine/mathExtensions.ts and the evaluator, including the current 2D point/segment/line/vector/circle/triangle/rectangle/polygon/displacement families, area/distance helpers, 3D cube/box/sphere/cylinder/cone/pyramid/torus/vector/surface families, and any other verified command.
+- Verify exact command names and argument order before documenting them. The palette includes examples such as point, segment, circle, triangle, rect, polygon, displacement, cube3d, box3d, sphere3d, cylinder3d, cone3d, surface3d, and vector3d.
+- Keep formulas separate from visual geometry commands where appropriate.
+
+J. Physics and chemistry
+- Cover the actual existing physical constants: g_0 = 9.80665 m/s^2, c_0 = 299792458 m/s, h_p = 6.62607015e-34 J*s, k_B = 1.380649e-23 J/K, G_N = 6.67430e-11 m^3/(kg*s^2), e_0 = 1.602176634e-19 C, N_A = 6.02214076e23 mol^-1, and the shorthand g = 9.81 m/s^2 as supported by the evaluator. Explain their physical units and intended use accurately.
+- Cover existing unit syntax/conversion and formula examples from the palette/default worksheet: kinematics (v = v0 + a*t and displacement), F=ma, kinetic/potential energy, momentum, mass-energy, gravitation, Ohm's law, electrical power, ideal gas law, moles/molarity, pH, Gibbs energy, and supported chemical reaction notation.
+- Be precise: most physics items are ordinary unit-aware MS expressions/formula examples, not separate domain-specific solver functions. Do not imply there is a full physics simulation engine unless it is actually implemented.
+- Chemistry examples must distinguish a supported reaction-equation display/parse from a chemical-equilibrium or stoichiometry solver; only claim the latter if source code verifies it.
+
+K. Programming constructs in Math Studio
+- Dedicated lessons for assignment/expressions, comments/headings, user-defined func/return, if/else-if/else, for/while/do-while, break/continue, imports of .ms/.math modules, arrays, matrices/tensors, dictionary syntax, indexing/subscripts, and error handling/unresolved values.
+- Provide a complexity progression: a one-line example, a short function, nested control flow, a reusable imported module, then a combined mathematical program.
+
+-----------------------------------------------------------------------

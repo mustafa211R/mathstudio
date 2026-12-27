@@ -1,0 +1,164 @@
+MATH STUDIO IMPLEMENTATION — STAGED SPECIFICATION
+BATCH 04 OF 05 — INTEGRATION, REGRESSION TESTS, AND HANDOFF
+===========================================================
+
+Submit last. Complete migrations, UI integration, automated tests, acceptance checks, documentation, and final evidence-based report.
+
+GLOBAL RULES FOR EVERY BATCH
+- Work in the supplied Math Studio project; do not create a separate demo app or replace the evaluator.
+- Re-open the exact current project source before edits. The ZIP contains source contents; a ZIP listing alone is only metadata.
+- Preserve completed work from earlier batches and preserve user data.
+- Do not claim a feature/test is complete unless implemented and verified.
+- The corrected full specification is `math.txt`; this file is only the assigned scope below.
+
+IMPORTANT CROSS-BATCH TECHNICAL DECISIONS
+- Supplied ZIP includes actual source files. Extract/read them; do not call the archive an index-only package.
+- `readSimple()` in the supplied v16 `src/engine/mathScript.ts` has no duplicate opening-brace condition; do not refactor based on that false report.
+- The current `evaluateWorksheet()` is synchronous. V1 JavaScript execution supports async/await inside JS; the MS-to-JS bridge is synchronous-only and must reject Promise/thenable returns clearly.
+- Only explicitly host-exposed named synchronous exports are callable from MS. No JS-to-MS callback/API is allowed. No broad general-purpose permission model is required; network is denied by default and packages are build-time allowlisted.
+
+7. INTEGRATION WITH EXISTING APP UI AND DATA MODEL
+-----------------------------------------------------------------------
+
+- Extend the existing Explorer to display the new Learning Library folders and JavaScript files. Do not create a separate static list outside the project workspace.
+- Add a clear mode/language label and language-appropriate Run action. MS files use evaluateWorksheet(); JS files use the isolated JS runtime.
+- Add Tests/Challenges to the workbench (suggested BottomPanel tab named Tests) and make tests reachable from their related learning files.
+- Keep existing Results/Steps/Graph/3D/Draw/Data Lab/Problems/Console/Output behavior intact.
+- Keep current MS inline results and graph cards working. JS results/errors must not accidentally be rendered as mathematical output.
+- Use existing theme CSS variables and responsive design conventions. New panels must work on phones, tablets, and desktop; no fixed desktop-only width.
+- Add every new user-visible string to both src/i18n/en.ts and src/i18n/ar.ts. Maintain current Arabic UI support and do not break math input's left-to-right source display.
+- Use accessible names, keyboard navigation, visible focus, and clear status states.
+- Do not alter print/PDF output unless the requested learning worksheets should print; if they do, make sure MS lesson comments/source and result placement remain legible.
+
+First-run library seeding and persistence
+-----------------------------------------
+- Add the learning library exactly once for new installations and migrate existing installations without clearing or overwriting user worksheets.
+- Use a new migration/version key distinct from the existing Math Studio migration key. Ensure the migration is idempotent.
+- For existing users with project.ms and other user files, insert only missing library folder/file IDs. If a library file already exists and the learner has edited it, preserve their version.
+- If the current data model needs a source/read-only/template marker, add it in a backward-compatible way and migrate safely. Do not make all existing files read-only.
+- Ensure folder parent IDs remain valid, paths are unique, deleting or moving a user file does not corrupt built-in items, and ZIP export includes intended files.
+- Decide whether seeded examples should be editable or opened as templates. If read-only originals are used, provide a “Copy to my worksheets” action. Do not silently block editing without a clone path.
+- Avoid generating huge duplicate initial Git snapshots. Keep version history behavior understandable and performant.
+
+-----------------------------------------------------------------------
+8. AUTOMATED ENGINE / UI REGRESSION TESTS
+-----------------------------------------------------------------------
+
+In-app learner challenges are not a replacement for developer tests. Add an automated test suite for the implementation itself (Vitest or another compatible tool; add a package test script).
+
+At minimum test:
+- Catalog coverage: all 13 symbol categories/160 palette items have a lesson file or a documented explicit exclusion with reason; every custom DATA_FUNCTIONS entry and every curated public core function has a lesson.
+- Representative lesson files run successfully through evaluateWorksheet().
+- Expected sigmoid values, scalar MS sigmoidFromScratch, and sigmoid list behavior.
+- Matrix shape assertions: 3×5, a rectangular matrix, a ragged array where intended, and higher-rank tensor indexing/shape behavior.
+- MS control flow, user-defined functions, imports, comments, and scope reset.
+- Numeric approximate comparisons, structural comparisons, shape-only assertions, invalid input, and expected errors.
+- Physics calculations with units and unit conversion; selected angle-mode trigonometry.
+- ML/statistics/economics/text/crypto/CSV/image-matrix functions: representative valid cases and invalid-input diagnostics.
+- JS editor language routing, module graph/import resolution, execution isolation, timeout/cancellation, source error mapping, and one-way MS-to-JS calls.
+- Verify that JS cannot access the MS evaluator or call back into it.
+- JavaScript async/Promise execution and rejection handling; verify that the synchronous MS bridge detects and rejects Promise/thenable return values with a clear diagnostic.
+- First-run seeding, migration idempotence, user file preservation, IndexedDB save/load, ZIP export, and English/Arabic UI labels.
+- Regression check that non-JS files do not accidentally run as JavaScript and MS files never use the JS execution path.
+
+Add an end-to-end smoke path for a new user: open a sigmoid lesson, run it, open a challenge, pass a shape-only 3×5 matrix task, open a .js example, run/debug it, then call its exported function from an MS worksheet.
+
+-----------------------------------------------------------------------
+9. DEFINITION OF DONE / ACCEPTANCE CRITERIA
+-----------------------------------------------------------------------
+
+The implementation is complete only when all of the following are true:
+
+Learning library
+- A genuine folder tree appears in the existing Explorer.
+- Every existing symbol palette item is mapped to an individual runnable or clearly marked notation-reference .ms file.
+- Every curated supported function (including the custom DATA_FUNCTIONS exports and relevant Math.js/evaluator functions) has its own lesson file.
+- Physics, chemistry, geometry, arrays/tensors, symbolic tools, and all other relevant areas are represented with accurate examples.
+- Examples include explanations, comments, basic usage, a worked example, expected behavior, and verified outputs.
+- No lesson claims a function is supported when the actual evaluator does not support it.
+
+Challenges/tests
+- The learner can select a task, see the prompt, write code in the editor, run the test, and receive assertion-by-assertion results.
+- Tests validate actual computed values/behavior, including tolerance and shape-only checks.
+- The 3×5 matrix task accepts any valid 3×5 matrix regardless of element values or construction method.
+- Function tasks validate multiple input/output cases and do not accept a function that only works for one test input.
+- Test runs use fresh predictable scopes and never pass because of stale results.
+- Progress persists safely without destroying student work.
+
+JavaScript
+- The user can create/open/save/rename/delete/export/import .js and .mjs files in the existing workspace.
+- JavaScript CodeMirror mode, formatting, completions, diagnostics, snippets, and import resolution actually work.
+- JavaScript executes in an isolated sandbox with cancellation/time limits, supports Promise/async/await in the JS runner, and documents browser-runtime limits.
+- JS functions and classes execute correctly in JS files.
+- MS can import and call explicitly exposed synchronous JS functions. Promise/thenable results are rejected clearly by the v1 bridge. JS cannot call the MS evaluator or invoke MS execution in reverse.
+- External libraries work only when explicitly bundled/allowed, with clear diagnostics for unavailable modules.
+- The JS debugger supports real breakpoint/step/stack/scope functionality or the UI clearly identifies the exact subset supported. Do not label a basic error modal as a full debugger.
+
+Quality
+- Existing Math Studio workflows continue to work.
+- English and Arabic labels are present.
+- New library files are seeded without erasing a current user's data.
+- TypeScript lint, production build, automated tests, and manual smoke tests pass in the target environment.
+- Report any requirement not completed, technical limitation, test not run, or remaining risk honestly.
+
+-----------------------------------------------------------------------
+10. IMPLEMENTATION ORDER
+-----------------------------------------------------------------------
+
+Work in the following order to reduce regressions:
+
+Phase 1 — Inventory and foundations
+1. Re-open and inspect the current project source and package versions.
+2. Verify evaluator registration names and actual function behavior.
+3. Create the canonical learning catalog and coverage rules.
+4. Design backward-compatible file/library seeding and migration.
+5. Add focused unit tests before generating hundreds of lesson files.
+
+Phase 2 — MS learning library
+6. Generate the folder tree and per-function/per-symbol .ms files from the canonical inventory.
+7. Add concise topic overview files and ensure each individual lesson is independent and executable.
+8. Run each file through evaluateWorksheet() and fix invalid examples.
+9. Add automated coverage checks so new functions/symbols cannot be added without a lesson.
+
+Phase 3 — Result-based challenges
+10. Implement the typed task/assertion model and trusted assertion runner.
+11. Add the Tests panel and challenge selection/progress UX.
+12. Add beginner-to-advanced challenge data across the requested topics.
+13. Test behavioral grading, shape-only grading, numeric tolerances, test isolation, and persistence.
+
+Phase 4 — JavaScript support
+14. Add JS file types and route CodeMirror/editor behavior by language.
+15. Implement JS parsing/diagnostics/completions and module handling.
+16. Implement the isolated JS execution runtime with limits and cancellation.
+17. Implement the one-way, synchronous MS → JS module bridge; reject Promise/thenable returns with a clear diagnostic. Keep async/await supported in standalone JS execution only.
+18. Implement genuine JS debugging with source locations.
+19. Add JS example files and JS-specific learner challenges.
+
+Phase 5 — Integration and verification
+20. Translate and test all UI additions in English and Arabic.
+21. Test mobile and desktop layouts, themes, file persistence, imports, and ZIP export.
+22. Run lint, production build, automated tests, and end-to-end smoke checks.
+23. Update README.md with actual supported features, syntax, limitations, and setup instructions. Update package metadata only when appropriate.
+24. Produce a concise completion report listing implemented parts, test evidence, and anything not yet supported.
+
+-----------------------------------------------------------------------
+11. NON-NEGOTIABLE RULES FOR THE NEXT AI SESSION
+-----------------------------------------------------------------------
+
+- Read this brief and inspect the supplied code before editing. This file is a task specification, not a substitute for source inspection.
+- Preserve the Math Studio identity, existing design system, workbench, evaluator, and language behavior.
+- Do not rebuild the app from scratch or replace the MS engine with JavaScript.
+- Do not add dummy folders containing only README placeholders. The per-item .ms programs and real challenges are required.
+- Do not add a static “test result” display. Execute the learner submission and check actual results.
+- Do not grade implementation details when the prompt only specifies an output contract.
+- Do not hard-code a particular matrix's cell values when only its 3×5 shape is required.
+- Do not claim full JS/VS Code support until execution, imports, diagnostics, completions, and the advertised debugger actually work.
+- Do not run untrusted JavaScript in the main application window.
+- Do not allow JS → MS callbacks or access to the MS evaluator. The only cross-language direction is MS → explicitly exposed JS exports.
+- Do not expose secrets or enable unrestricted network access for learner code.
+- Do not imply that browser JavaScript includes Node.js or unrestricted OS/file-system access.
+- Do not overwrite a learner's persisted files or modified library lessons during migrations.
+- Do not silently broaden the physics, chemistry, ODE, cryptography, or other capabilities beyond what the code genuinely supports.
+- Do not report a build/test as passing unless it was actually run and its output checked.
+
+END OF IMPLEMENTATION BRIEF

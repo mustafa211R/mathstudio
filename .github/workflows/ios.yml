@@ -1,0 +1,26 @@
+name: iOS IPA
+on:
+  workflow_dispatch:
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Download the handwritten-math model (optional)
+        continue-on-error: true
+        run: |
+          base=https://huggingface.co/breezedeus/pix2text-mfr/resolve/bea257edb2653f2ae413b084f2ac0e8299d08df0
+          mkdir -p model-download
+          for f in encoder_model.onnx decoder_model.onnx tokenizer.json; do
+            curl -fL --retry 3 -o "model-download/$f" "$base/$f"
+          done
+      - run: npm ci
+      - run: bash scripts/ios-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: math-studio-ipa
+          path: build/ios/MathStudio-unsigned.ipa
+          if-no-files-found: error

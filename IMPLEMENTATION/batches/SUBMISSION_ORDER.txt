@@ -1,0 +1,35 @@
+MATH STUDIO — BATCH SUBMISSION GUIDE
+====================================
+
+Attach the original project archive `mathStudio_v16_(1).zip` when starting the work. It contains the actual source code and project files, not just a ZIP index. The complete corrected specification is `math.txt`.
+
+Submit these five text files to the coding model in this exact order, using the SAME continuing project workspace/repository:
+
+1. `math_batch_00_project_context_and_source_audit.txt`
+   Inspect/extract the archive and report the source baseline, corrections, risks, and implementation plan. This corrects the claim that the ZIP contains no code and the claim that `readSimple()` has a duplicate brace condition.
+
+2. `math_batch_01_ms_learning_library.txt`
+   Build the .ms learning folder tree, inventory/manifest, and the per-symbol/per-function lessons. Run every lesson through the real MS evaluator.
+
+3. `math_batch_02_result_based_challenges.txt`
+   Add actual in-app challenges and output-based assertions. Verify shape-only tasks such as a 3×5 matrix without requiring particular cell values or coding styles.
+
+4. `math_batch_03_javascript_ide_and_bridge.txt`
+   Add .js/.mjs support, real JavaScript editor/runtime/diagnostics/debugger, and one-way MS-to-JS interop. Async/await is supported in standalone JS; the v1 MS bridge is deliberately synchronous and rejects Promise results.
+
+5. `math_batch_04_integration_qa_and_acceptance.txt`
+   Finish migrations, UI integration, automated/regression tests, documentation, and a truthful completion report.
+
+IMPORTANT OPERATING RULES
+- Do not send all five batches as one enormous prompt. Submit one batch, let it be completed and verified, then submit the next.
+- Keep the same repository/workspace between batches. Do not use parallel agents that edit the same files.
+- After each batch, ask for a changed-file summary, tests actually run with outputs, known limitations, and a checkpoint/commit. The next batch should start from that checkpoint.
+- Reattach/provide the current project files if the model/session cannot retain the workspace. Batch 00's archive audit does not replace source access during later coding.
+- Never accept a statement like “done” without a build/test report. If dependencies are missing, install them before running checks.
+- I cannot submit these files into another AI service from this chat; these files are prepared for you to attach or paste in the order above.
+
+CORRECTED FINDINGS FROM DIRECT INSPECTION
+- The ZIP contains 168 entries, including actual TypeScript/TSX source, package.json, package-lock.json, README.md, assets, and built output. A listing shows only paths/sizes; the archive entries contain the file contents.
+- `src/engine/mathScript.ts` `readSimple()` has one `{` branch and one `}` branch; no duplicate `{` condition appears in this supplied version.
+- `@codemirror/lang-javascript` and esbuild are listed in package.json, but JavaScript is not wired end-to-end: LanguageId/detectLanguage/editor routing/runtime/bridge are missing.
+- `evaluateWorksheet()` is synchronous in this source version; the spec therefore fixes v1 interop as synchronous-only and tests async/await separately within JS execution.

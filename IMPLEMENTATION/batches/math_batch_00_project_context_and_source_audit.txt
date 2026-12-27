@@ -1,0 +1,113 @@
+MATH STUDIO IMPLEMENTATION — STAGED SPECIFICATION
+BATCH 00 OF 05 — PROJECT CONTEXT AND SOURCE AUDIT
+=================================================
+
+Submit first. Inspect and report the actual current source baseline; establish the shared implementation plan. Do not begin the large feature implementation until later batches.
+
+GLOBAL RULES FOR EVERY BATCH
+- Work in the supplied Math Studio project; do not create a separate demo app or replace the evaluator.
+- Re-open the exact current project source before edits. The ZIP contains source contents; a ZIP listing alone is only metadata.
+- Preserve completed work from earlier batches and preserve user data.
+- Do not claim a feature/test is complete unless implemented and verified.
+- The corrected full specification is `math.txt`; this file is only the assigned scope below.
+
+IMPORTANT CROSS-BATCH TECHNICAL DECISIONS
+- Supplied ZIP includes actual source files. Extract/read them; do not call the archive an index-only package.
+- `readSimple()` in the supplied v16 `src/engine/mathScript.ts` has no duplicate opening-brace condition; do not refactor based on that false report.
+- The current `evaluateWorksheet()` is synchronous. V1 JavaScript execution supports async/await inside JS; the MS-to-JS bridge is synchronous-only and must reject Promise/thenable returns clearly.
+- Only explicitly host-exposed named synchronous exports are callable from MS. No JS-to-MS callback/API is allowed. No broad general-purpose permission model is required; network is denied by default and packages are build-time allowlisted.
+
+MATH STUDIO — LEARNING WORKSHEETS, RESULT-BASED TESTING, AND JAVASCRIPT IDE
+Implementation brief for the next AI coding session
+
+PURPOSE
+=======
+Use this document together with the supplied Math Studio project archive. Inspect the current source before changing anything. Implement the requested features in the existing application; do not create a separate demo app, do not replace the Math Studio engine, and do not merely add screenshots or static documentation.
+
+This specification is intentionally split into ordered batches for staged submission. Submit Batch 00 first, then Batches 01, 02, 03, and 04 in order. Keep the same project workspace/repository between batches; do not run independent coding agents against the same files concurrently. At the start of each batch, inspect the current working tree and the source version, summarize what has already been completed, and implement only that batch's scope plus necessary integration. Do not regenerate or overwrite completed work from earlier batches. The complete corrected specification is preserved as `math.txt`; the batch files are delivery slices of that same specification.
+
+The work has three connected outcomes:
+1. A structured, browsable library of executable Math Studio (.ms) lesson/example files. It must cover the functions, operators, constants, symbols, formula groups, and programming facilities already present in this project.
+2. An in-app exercise/test system that asks the learner to create a required result and checks the result itself. The learner may use any valid implementation method unless a task explicitly defines a required public function/variable name. Do not grade source-code style or insist on a particular algorithm when the requested outcome is the same.
+3. A real JavaScript coding environment, including JavaScript source files, language-aware editing, execution, diagnostics, debugging support, and a one-way bridge that allows Math Studio worksheets to call JavaScript exports. JavaScript must not call back into or evaluate Math Studio code.
+
+IMPORTANT: The current project is a browser application. Provide full support for browser JavaScript/ECMAScript within the application’s security and runtime limits. Do not claim that Node.js APIs, arbitrary operating-system access, or unrestricted VS Code parity are available in a browser-only app. Explain any supported-runtime boundary in the UI/documentation.
+
+-----------------------------------------------------------------------
+1. CURRENT PROJECT BASELINE — READ BEFORE IMPLEMENTING
+-----------------------------------------------------------------------
+
+Project identity and stack
+--------------------------
+- Product: Math Studio, part of a Student Learning Platform.
+- Current source folder in the supplied archive: mathStoudi/.
+- Stack: React 19, TypeScript, Vite 8, Tailwind CSS 4, CodeMirror 6, Math.js 15, KaTeX, MathLive, Three.js, Dexie/IndexedDB, JSZip, and Lucide icons.
+- Package scripts currently include dev, build, preview, clean, and lint. There is no existing test script or in-app programming challenge runner.
+- The project uses a custom virtual workspace/file tree. FileNode supports file/folder nodes, parent IDs, content, language, timestamps, and editor formatting metadata.
+- The workspace is persisted with Dexie/IndexedDB (with a localStorage fallback). Preserve existing user files and settings during any first-run library seeding or migration.
+- The current starter workspace is created by createDefaultFiles() in src/data/defaultWorkspace.ts. It currently creates only project.ms.
+- The existing ExplorerSidebar already supports folders and files, creation, rename, deletion, drag/move, duplicate, upload/download, and ZIP export. Extend this rather than building a second unrelated file browser.
+
+Important source files
+----------------------
+- src/App.tsx: application shell, state, workspace lifecycle, evaluation calls, commands, editor integration, and dialogs.
+- src/types/ide.ts: FileNode, LanguageId, editor settings, evaluation, diagnostics, geometry, and worksheet types.
+- src/data/defaultWorkspace.ts: first-run starter worksheet and initial file creation.
+- src/data/symbols.ts: SYMBOL_CATEGORIES, FUNCTION_REFERENCE, and FORMULA_TEMPLATES. This is the canonical existing symbol/formula palette source.
+- src/engine/evaluate.ts: evaluateWorksheet(), math.js setup, built-in worksheet scope, worksheet result generation, symbolic/numeric evaluation, arrays, geometry dispatch, units, and diagnostics.
+- src/engine/mathScript.ts: block-oriented MS parser. Existing statements include line, return, break, continue, if, while, do/while, for, func, and import.
+- src/engine/mathExtensions.ts: geometry commands, inequality/set handling, and related math-language extensions.
+- src/engine/dataFunctions.ts: DATA_FUNCTIONS, the extended ML/statistics/economics/text/crypto/CSV/image/matrix helpers. The supplied v16 source currently registers 98 entries in this export object, including the loss_curve alias.
+- src/engine/poly.ts and src/engine/symbolic.ts: polynomial and symbolic routines.
+- src/editor/mathLanguage.ts and src/editor/mathAutocomplete.ts: Math Studio syntax highlighting and completions.
+- src/components/CodeEditorPane.tsx: CodeMirror editor setup and editor UI.
+- src/components/ExplorerSidebar.tsx: virtual file explorer.
+- src/components/BottomPanel.tsx: current Results, Draw, Data Lab, Steps, Graph, 3D, Problems, Console, and Output tabs.
+- src/components/RunSidebar.tsx: run/evaluate controls and mathematical settings.
+- src/components/DebugModal.tsx and src/engine/debugHelper.ts: current Math Studio error explanation/quick-fix feature. This is NOT a JavaScript debugger.
+- src/components/DataLabPanel.tsx, src/utils/dataTable.ts, src/utils/charts.ts: existing table, CSV/XLSX export, chart, image, and crypto tooling.
+- src/i18n/en.ts and src/i18n/ar.ts: English/Arabic translations.
+- src/utils/fileSystem.ts and src/utils/storage.ts: language detection, virtual paths, imports, file helpers, persistence.
+
+Current Math Studio capabilities that must be reused and demonstrated
+----------------------------------------------------------------------
+- Worksheet language: .ms and .math files, evaluated by evaluateWorksheet(). Math.js is used as the expression engine.
+- Expressions, assignments, equations, units, symbolic unresolved variables, equation solving, polynomial routines, calculus, statistics, and mathematical output.
+- MS blocks: func, return, if/else if/else, for, while, do/while, break, continue, and imports of existing Math Studio modules.
+- Arrays/lists, rectangular matrices, ragged arrays for data display, dictionaries, and nested tensors of arbitrary rank. Bracket indexing is zero-based. Sequence subscripts such as x_i are one-based, except reserved constants.
+- Loop and conditional execution traces with variable snapshots.
+- 2D plots, coordinate geometry, 3D geometry/surfaces, and inline graph cards.
+- SI/US unit settings, DEG/RAD/GRAD angle modes, precision and output number-format settings.
+- Data Lab: table, charts, image-to-matrix and matrix-to-image work, and crypto demonstrations.
+- Arabic and English UI and Arabic mathematical input are already supported. New interface text must be translated in both languages and respect RTL layout.
+
+Existing JavaScript readiness — do not mistake dependencies for features
+-------------------------------------------------------------------------
+The package already lists @codemirror/lang-javascript, TypeScript, and esbuild, but this does not mean JavaScript files currently work end-to-end.
+- LanguageId in src/types/ide.ts does not currently include javascript or typescript.
+- detectLanguage() in src/utils/fileSystem.ts does not currently detect .js/.mjs files.
+- getLanguageLabel() has no JavaScript label.
+- getLanguageExtension() in CodeEditorPane currently wires Math Studio, JSON, and Markdown; it does not wire the installed JavaScript CodeMirror package.
+- JavaScript is not currently evaluated by App.tsx. Non-MS files are not passed to a JS runtime.
+- The existing autocomplete is Math Studio-oriented; its math.* suggestions are not JavaScript language support.
+- There is no JavaScript runtime, compiler/transpilation pipeline, JS test runner, or JS source debugger currently connected to the editor.
+- DebugModal is for a failed MS worksheet line and must remain separate from a new JavaScript debugger.
+
+Verified archive facts (supplied mathStudio_v16_(1).zip)
+---------------------------------------------------------
+- The ZIP archive contains the actual project files, not merely a directory index. Its listing is metadata (paths/sizes), but the ZIP entries contain readable source contents. The supplied archive has 168 entries and includes src/App.tsx, src/engine/evaluate.ts, src/engine/mathScript.ts, src/engine/dataFunctions.ts, src/data/symbols.ts, React components, package.json, package-lock.json, README.md, and other project assets. Extract the archive or read individual entries; do not claim source code is absent because `unzip -l` only prints a listing.
+- The supplied extracted review copy is at `mathStoudi/` and has no node_modules directory. Install dependencies in the target project environment before attempting build/lint/tests. The archive includes package.json and package-lock.json.
+- package.json includes @codemirror/lang-javascript and esbuild, but their presence alone does not provide a JS editor/runtime. In this source version, CodeEditorPane does not import/wire the JavaScript language package; LanguageId omits javascript; detectLanguage() does not recognize .js/.mjs; and App.tsx routes non-MS files away from evaluateWorksheet() without invoking a JS runtime.
+- evaluateWorksheet() is currently a synchronous function. There is no existing JS execution runtime or MS-to-JS bridge in the supplied source. Do not describe async bridge support as existing functionality.
+- package.json has no test script, and no in-app challenge runner exists in this baseline.
+
+Project observations to check during implementation
+---------------------------------------------------
+- Keep the current math evaluator as the source of truth for MS execution; do not fork its language rules into a second implementation.
+- The existing import resolver is for .ms/.math modules. Add a distinct, explicitly typed JS module path rather than silently treating all imports as Math Studio modules.
+- Current virtual workspace imports resolve by workspace path; JS imports must follow a similarly clear and deterministic project path model.
+- The app state is concentrated in App.tsx. Extract focused hooks/services only where needed; avoid a broad unrelated rewrite.
+- Verified against the supplied v16 source: readSimple() in src/engine/mathScript.ts (currently around lines 101-129) has one opening-brace branch (`if (ch === '{') curly++`) and one closing-brace branch. No duplicate opening-brace condition is present in this archive. Do not refactor or change this parser based on the earlier duplicate-condition report. If a different source version is supplied later, inspect that exact version and add a focused regression test before changing it.
+- Dependencies are not present in the supplied extracted working directory by default. Run install/build/lint/tests in the actual project environment after implementation; do not claim validation that was not run.
+
+-----------------------------------------------------------------------

@@ -1,0 +1,150 @@
+MATH STUDIO IMPLEMENTATION — STAGED SPECIFICATION
+BATCH 03 OF 05 — JAVASCRIPT IDE, RUNTIME, AND MS BRIDGE
+=======================================================
+
+Submit after Batch 02. Implement JS file/editor/runtime/debugger and the explicitly one-way synchronous MS-to-JS bridge.
+
+GLOBAL RULES FOR EVERY BATCH
+- Work in the supplied Math Studio project; do not create a separate demo app or replace the evaluator.
+- Re-open the exact current project source before edits. The ZIP contains source contents; a ZIP listing alone is only metadata.
+- Preserve completed work from earlier batches and preserve user data.
+- Do not claim a feature/test is complete unless implemented and verified.
+- The corrected full specification is `math.txt`; this file is only the assigned scope below.
+
+IMPORTANT CROSS-BATCH TECHNICAL DECISIONS
+- Supplied ZIP includes actual source files. Extract/read them; do not call the archive an index-only package.
+- `readSimple()` in the supplied v16 `src/engine/mathScript.ts` has no duplicate opening-brace condition; do not refactor based on that false report.
+- The current `evaluateWorksheet()` is synchronous. V1 JavaScript execution supports async/await inside JS; the MS-to-JS bridge is synchronous-only and must reject Promise/thenable returns clearly.
+- Only explicitly host-exposed named synchronous exports are callable from MS. No JS-to-MS callback/API is allowed. No broad general-purpose permission model is required; network is denied by default and packages are build-time allowlisted.
+
+6. JAVASCRIPT PROGRAMMING ENVIRONMENT AND MS → JS BRIDGE
+-----------------------------------------------------------------------
+
+Goal
+----
+Turn the existing CodeMirror editor/workspace into a proper JavaScript coding environment. A learner must be able to create .js/.mjs files, write functions and classes, import project modules, receive intelligent suggestions and diagnostics, run code, inspect errors, and debug execution. Math Studio worksheets may call exported JavaScript functions. JavaScript must not call the MS evaluator, manipulate MS worksheet execution, or call MS functions in reverse.
+
+Version-1 async and bridge decision (authoritative; removes ambiguity)
+-----------------------------------------------------------------------
+- Standalone JavaScript files must support browser-standard Promise, async functions, and `await` inside the JS execution environment. The JavaScript runner/test harness must await an async entry point and report resolved values and rejected errors correctly.
+- The first MS → JS bridge is intentionally SYNCHRONOUS. MS may call only explicitly exposed synchronous JS functions and receive structured-clone-compatible values. If an exposed function returns a Promise/thenable, detect it and raise a clear MS diagnostic; never pass a Promise object into the MS evaluator or display it as an ordinary result.
+- Do not refactor the currently synchronous evaluateWorksheet() pipeline solely to make the v1 bridge asynchronous. An async MS bridge is a separately scoped future enhancement, requiring an end-to-end async evaluation design, request IDs/cancellation, stale-result protection, and dedicated regression tests.
+- Challenge task 25 verifies async/Promise behavior in JavaScript itself. It must not claim to verify that MS awaits an asynchronous JS export. This resolves the apparent conflict between the async JS language requirement and the v1 synchronous bridge.
+- Export exposure policy: the host controls which named synchronous exports are callable from MS, using an explicit per-module exposure list/manifest (for example `msVisibleExports`). A module's ordinary ES exports are not automatically all bridge-visible. There is no broad general-purpose permission/authorization framework in v1. Network access remains disabled by default; third-party packages must be in the project build-time allowlist. A JS module cannot grant itself host capabilities.
+
+Required JS file support
+------------------------
+- Add .js and .mjs as recognized file types. Add a clear JavaScript LanguageId (and TypeScript only if you truly implement it end-to-end; do not label TypeScript support merely because the TypeScript compiler package is installed).
+- Update LanguageId, detectLanguage(), getLanguageLabel(), CodeEditorPane language extension selection, FileIcon, Explorer, save/load/export/import behavior, and status bar labels.
+- Wire the already-installed @codemirror/lang-javascript package into CodeMirror. Use JavaScript mode with module support and optionally JSX only if JSX is actually parsed/transformed and executed.
+- Support modern browser JavaScript syntax, including let/const, functions, arrow functions, closures, classes, constructors, inheritance, getters/setters, arrays, objects, destructuring, spread/rest, template literals, optional chaining, modules, import/export, try/catch/finally, promises, async/await, and standard iteration syntax.
+- Preserve current Math Studio editor behavior for .ms files. Language-specific extensions, autocomplete, lint, run actions, diagnostics, and toolbars must be selected based on the active file language.
+- Include standard editor conveniences: syntax highlighting, bracket matching/auto-close, folding, indentation, undo/redo, find/replace, snippets, code completion, diagnostics, format action, line/column info, and keyboard shortcuts.
+
+JavaScript execution and compile/diagnostic behavior
+---------------------------------------------------
+- Implement an actual execution service for JS files. Opening a JS file must not run it automatically unless a clearly configured Run/Auto Run action says so.
+- Add parse/compile diagnostics with file and line/column locations. JavaScript is normally JIT-executed by the browser engine; describe this accurately. If you bundle or transpile ES modules, show compilation/bundle errors and source mappings. Do not promise a separate native compiler where none exists.
+- Use a proper JS parser/compiler/bundler pipeline appropriate to the runtime. esbuild is already present as a project dependency but is currently a build-time tool; do not assume it is available for dynamic browser-side compilation without implementing and verifying that capability.
+- Provide JavaScript completion suggestions using local symbols, imported exports, standard ECMAScript globals/APIs, and configured dependency APIs. Avoid showing Math Studio-specific completions in a pure .js file.
+- Provide diagnostics for syntax errors, unresolved imports, and applicable static checks. Use a real JavaScript parser/linter or TypeScript language service in JS-checking mode; do not implement correctness with fragile regular expressions alone.
+- Keep JavaScript execution separate from the React host app. Do not execute learner code through eval/new Function in the main window or grant it access to App state, IndexedDB, workspace storage, DOM, or privileged host objects.
+
+Sandbox and security requirements
+---------------------------------
+- Execute code in a disposable isolated runtime (for example a sandboxed opaque-origin iframe with restrictive CSP, or a dedicated worker with a rigorously restricted API). Select and document the architecture after checking support for modules, external packages, async execution, termination, and debugging.
+- The host application must not expose its React tree, internal evaluator, file database, user settings, authentication/storage tokens, or unrestricted host functions to the JS context.
+- Apply execution timeout and cancellation. Infinite loops, runaway recursion, and oversized allocations must not hang the main UI. Terminate/reset the runtime when limits are exceeded.
+- In v1, block arbitrary network access entirely: learner code must not use fetch, WebSocket, or remote imports. Do not build a network-permission prompt in this scope. Third-party packages must be selected from a host-controlled build-time dependency allowlist and bundled with the application; a later network-enabled feature would require a separate security design and explicit approval.
+- Do not provide Node.js modules such as fs, child_process, process, or access to the user's operating system. This is a browser app. If server-side Node support is ever added, it must be a separate explicitly deployed backend with authentication, quota, sandboxing, and a separate threat model.
+- Permit only configured third-party libraries or project-bundled dependencies. Do not dynamically fetch arbitrary NPM package source from the internet at runtime.
+- Convert values crossing the MS/JS bridge into validated structured-clone-compatible data. Define how numbers, strings, booleans, null, arrays, plain objects, typed arrays, and errors are handled. Reject or explicitly wrap unsupported values such as DOM nodes, functions returned as data, cyclic objects, and arbitrary class instances.
+- A JS module can have ordinary internal imports/exports and classes. Only explicitly exposed module exports may be called by MS. The bridge must not expose the MS runtime to the JS module.
+
+One-way interop contract: MS calls JavaScript, never the reverse
+---------------------------------------------------------------
+- Add a separate, explicit JS import mechanism; retain current `import "helpers.ms"` behavior for MS modules.
+- Use a documented syntax such as:
+
+  import js "./helpers.js" as helpers
+  answer = helpers.double(21)
+
+- The JavaScript file should use ES module exports:
+
+  export function double(value) {
+    return value * 2;
+  }
+
+  export class Calculator {
+    square(value) {
+      return value * value;
+    }
+  }
+
+- MS may call only functions explicitly exported and registered for bridge access. If class methods need to be used from MS, expose a named wrapper function or a safe factory/adapter; do not serialize a live arbitrary class instance across the sandbox boundary.
+- Resolve JS module paths relative to the importing MS file and the virtual workspace, reject path traversal outside the workspace, detect circular imports, and provide precise diagnostics for missing or unsupported modules.
+- JS may import other JS modules and allowed package modules internally. The Math Studio host resolves and bundles these module dependencies. MS does not import internal JS source text or evaluate JS source itself.
+- The direction of control is always MS worksheet → application bridge → JS module → result/error → MS worksheet. Do not expose an API such as evaluateMS(), runWorksheet(), or callMathStudio() to JavaScript.
+- Do not allow JS to call into MS functions by callback, global variable, postMessage command, or injected API. Replies from the bridge are data/results only.
+- For v1, the MS bridge accepts synchronous exports only. Detect Promise/thenable return values and return a clear diagnostic such as `Async JavaScript exports are not supported by the v1 MS bridge`. Do not leak Promise objects into MS results. The standalone JS runner still supports async/await and awaits JS task entry points.
+- Keep v1 interop intentionally narrow: validated data in, explicitly exposed synchronous function call, validated data/error out. Do not add a general permission system. Use the host-controlled named-export exposure list and build-time dependency allowlist described above.
+
+JS runtime examples that must work
+----------------------------------
+1. Basic function:
+
+  export function triple(x) { return x * 3; }
+
+  MS:
+  import js "./triple.js" as jsTools
+  answer = jsTools.triple(7)
+
+2. Class written and used in JS:
+
+  export class Statistics {
+    mean(values) {
+      return values.reduce((total, value) => total + value, 0) / values.length;
+    }
+  }
+
+  export function mean(values) {
+    return new Statistics().mean(values);
+  }
+
+  MS:
+  import js "./statistics.js" as stats
+  average = stats.mean([2, 4, 6, 8])
+
+3. External dependency (only once configured):
+- Add a documented JS file that imports an actually bundled/allowlisted library.
+- Demonstrate that JavaScript can use the library and expose a simple function to MS.
+- Include a missing-package diagnostic and ensure no arbitrary package URL is downloaded from the learner's source.
+
+4. Async function (JavaScript runner only in v1):
+
+  export async function delayedValue(value) {
+    return Promise.resolve(value * 2);
+  }
+
+  The JavaScript test runner invokes/awaits this function and verifies that `await delayedValue(21)` resolves to 42. If the same Promise-returning export is called from an MS worksheet, the v1 bridge must reject it with a clear diagnostic. Do not show Promise internals as an MS value.
+
+JavaScript debugger requirements
+-------------------------------
+- Build a JS-specific debugger; keep the current Math Studio error explainer separate.
+- Support line breakpoints, Run/Continue, Pause where technically possible, Step Over, Step Into, Step Out, Restart, and Stop.
+- Display current source line, call stack, local variables/scope values, watch expressions where safe, and runtime errors with mapped source locations.
+- Support source maps for bundled/transpiled modules so stack locations map back to the workspace source.
+- Keep a clear distinction between syntax/static diagnostics and runtime exceptions.
+- Because normal browser application code does not receive unrestricted access to Chrome DevTools Protocol, do not claim VS Code-level debugger parity unless the chosen runtime genuinely provides it. Use a runtime with debugger hooks or an AST/source instrumentation strategy for deterministic breakpoints/step control. A simple “show console error” dialog is not a debugger.
+- Ensure the debugger operates only within the isolated JS context and cannot inspect the Math Studio application itself.
+
+JS suggestions / IntelliSense requirements
+------------------------------------------
+- Context-sensitive completions for JavaScript keywords, built-in globals, common browser APIs that are actually available in the sandbox, workspace variables/functions/classes, module exports, and allowed package exports.
+- Function parameter hints and documentation where type/signature metadata is known.
+- Import path completion for project .js/.mjs files.
+- Snippets for functions, arrow functions, classes, loops, conditionals, try/catch, import/export, and async functions.
+- Lint and completion results must never leak into MS worksheets and vice versa.
+- Provide a useful offline completion fallback when an external type/dependency index is unavailable.
+
+-----------------------------------------------------------------------

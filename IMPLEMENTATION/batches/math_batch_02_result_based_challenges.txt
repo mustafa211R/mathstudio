@@ -1,0 +1,128 @@
+MATH STUDIO IMPLEMENTATION — STAGED SPECIFICATION
+BATCH 02 OF 05 — RESULT-BASED TESTS AND CHALLENGES
+==================================================
+
+Submit after Batch 01. Build the in-app challenge system and executable result-based grader; preserve the v1 async policy in Section 6.
+
+GLOBAL RULES FOR EVERY BATCH
+- Work in the supplied Math Studio project; do not create a separate demo app or replace the evaluator.
+- Re-open the exact current project source before edits. The ZIP contains source contents; a ZIP listing alone is only metadata.
+- Preserve completed work from earlier batches and preserve user data.
+- Do not claim a feature/test is complete unless implemented and verified.
+- The corrected full specification is `math.txt`; this file is only the assigned scope below.
+
+IMPORTANT CROSS-BATCH TECHNICAL DECISIONS
+- Supplied ZIP includes actual source files. Extract/read them; do not call the archive an index-only package.
+- `readSimple()` in the supplied v16 `src/engine/mathScript.ts` has no duplicate opening-brace condition; do not refactor based on that false report.
+- The current `evaluateWorksheet()` is synchronous. V1 JavaScript execution supports async/await inside JS; the MS-to-JS bridge is synchronous-only and must reject Promise/thenable returns clearly.
+- Only explicitly host-exposed named synchronous exports are callable from MS. No JS-to-MS callback/API is allowed. No broad general-purpose permission model is required; network is denied by default and packages are build-time allowlisted.
+
+5. IN-APP TEST / CHALLENGE SYSTEM — RESULT-BASED GRADING
+-----------------------------------------------------------------------
+
+Build an actual interactive learning/test feature inside Math Studio. Static example worksheets are not enough. The learner must see a question, write a solution in the normal editor, run it, and receive a reliable pass/fail result plus useful feedback.
+
+User experience
+---------------
+- Add a discoverable Challenges/Tests entry that is reachable from the learning library and the app workbench.
+- Add a Tests tab to the existing BottomPanel (or a closely integrated test panel) without removing Results, Steps, Graph, Data Lab, Problems, Console, Output, or other existing tabs.
+- A challenge view must show: title, prompt, required output/contract, difficulty, topic, instructions, optional hints, test progress, passed/failed assertions, and the final result.
+- Provide a clear Run Tests button. Running a test evaluates the active candidate worksheet (or active JS project, for JS tasks) using the real execution engine, not a mock evaluator.
+- Show each assertion separately: pass/fail, expected, actual, tolerance/shape/type details, and an understandable error when the program does not execute.
+- Provide a learner-friendly retry flow. Preserve learner work; do not replace the editor buffer with a reference solution when a test runs.
+- Persist task progress and pass status in IndexedDB, keyed by stable task ID. Do not persist secrets or use unstable display titles as identifiers.
+- Add accessible keyboard navigation, mobile-friendly layout, and English/Arabic UI strings.
+
+Critical grading principle
+--------------------------
+Grade the observable result/behavior, not the implementation style.
+- If the prompt asks for a function with a required output, call the learner's required public function with the test inputs and compare its returned values with expected values.
+- The name/signature is part of the contract only when the prompt states it. The internal implementation, algorithm, variable names, loops, and expression style must be free.
+- If a prompt asks for a matrix with 3 rows and 5 columns, validate that the specified output variable is a two-dimensional 3×5 array/matrix. The cell values are deliberately unconstrained unless the question says otherwise. Do not require a particular nested-loop approach or hard-coded sample values.
+- If there are multiple valid representations, support all representations that the evaluator considers equivalent (for example native nested arrays and math.js matrices after safe normalization).
+- Do not pass a task by searching the source text for a required expression. Execute the submission and inspect its results.
+- Do not let stale values from a previous run pass a challenge. Each run must start from a clean, well-defined test scope and use the current editor contents.
+- Test code/expected data must be trusted application-owned definitions, not arbitrary code supplied by the learner.
+
+Test definition model
+---------------------
+Create typed task definitions, preferably in a dedicated module such as src/data/challenges.ts. Each challenge should define:
+- id (stable unique string), title, prompt, topic/category, difficulty (beginner/intermediate/advanced), runtime (ms/javascript), starter instructions, optional starter code, hint list, and optional reference solution (hidden by default).
+- source file or target editor file.
+- target contract: required variable name, required function name and argument list, or a result selector. If a name is required, state it explicitly in the prompt.
+- one or more test cases with input values and expected outputs/constraints.
+- assertion definitions with types such as deepEqual, approxEqual, type, length, shape, rectangular, rank, keys, contains, predicate (trusted app-owned predicate only), and errorExpected.
+- tolerances: absolute and relative tolerance for floating-point comparisons.
+- feedback for common mistakes and optional hint levels.
+
+Recommended assertion semantics
+-------------------------------
+- deepEqual: structural comparison of arrays/objects after a safe canonical conversion.
+- approxEqual: compare numbers with absTol + relTol; do not compare formatted output strings.
+- shape: compare all dimensions, e.g. [3,5] for a 3-row, 5-column matrix.
+- rank: validate number of dimensions.
+- rectangular: every row has the same width.
+- type: validate number/string/boolean/array/object/function, subject to the evaluator's safe value model.
+- length: validate list/string length.
+- keys: validate required object keys without constraining unrelated keys unless configured.
+- contains: validate set/list/string membership.
+- predicate: call an application-authored checker with a safe normalized value; never eval the student's source as the predicate.
+- errorExpected: test explicit error handling and invalid inputs.
+
+For arrays and tensors, shape checks must preserve nested dimensions. Do not flatten before comparing dimensions. For floating point, default to an absolute tolerance around 1e-9 and a relative tolerance around 1e-7 unless the task defines a more appropriate value. Allow task-specific tolerances and document them.
+
+Execution isolation and state
+-----------------------------
+- Run each MS challenge against a fresh worksheet scope or a deterministic test reset. Do not share values from another challenge.
+- Use evaluateWorksheet() for MS source. The evaluator returns a WorksheetEvalSummary including results, diagnostics, variables, and scope. Do not rely on display text alone where the scope/actual value can be checked.
+- Avoid exposing internal engine functions or test fixtures to student worksheet scope.
+- Make sure loops/time-consuming tasks cannot freeze the UI; use bounded execution, worker execution where practical, and a hard time budget.
+- For JS challenges, run the same isolated JS sandbox/runtime described in Section 6. Tasks 23 and 24 exercise the synchronous MS-to-JS bridge. Task 25 is a JavaScript-only async/Promise task: it verifies async behavior inside the JS runtime and does not require the MS bridge to await a Promise. Use stable IDs such as `js-bridge-sync-basic`, `js-bridge-allowed-package`, and `js-async-promises`; the displayed numbers below are progression labels, not database IDs.
+
+Required exercise progression and sample tasks
+---------------------------------------------
+Create a substantial set of actual executable challenges, from easiest to hardest, including at least the following task types. Add additional tasks to achieve coverage for every topic and major function family. The numbered items are a suggested learning progression, not challenge IDs. Use stable machine IDs in the catalog. Items 23-24 use the synchronous MS-to-JS bridge; item 25 tests async JavaScript only, as defined in Section 6.
+
+Beginner:
+1. Create a numeric variable and calculate a simple expression. Check result value.
+2. Create a function square(n) and verify multiple inputs, including 0 and a negative input.
+3. Create a 3×5 two-dimensional array/matrix. Check rank=2, shape=[3,5], and rectangular=true. Do not check particular cell values.
+4. Create a list of a specified length. Check only length and array type.
+5. Use an if/else expression or block to produce a required numeric result.
+6. Write a loop that accumulates a sum. Check final numeric output, not the loop syntax.
+7. Create a simple physics formula such as F = m*a for specified inputs. Check the resulting magnitude and unit when appropriate.
+
+Intermediate:
+8. Build an MS function with a required signature and verify at least three input/output cases.
+9. Build a function equivalent to sigmoid and verify values at 0, positive, and negative inputs using tolerance.
+10. Build a function that transforms every item in a list, and verify result list shape and values.
+11. Create and index a 3D tensor. Check shape/rank and a selected nested element.
+12. Use a conditional and a loop together to filter/count values. Validate result list or count.
+13. Calculate mean, median, standard deviation, correlation, or regression and validate against known fixture data.
+14. Solve a kinematics, energy, electrical, or gas-law problem using unit-aware expressions.
+15. Write a reusable MS module and import it from another .ms file. Validate imported function output.
+16. Parse/produce CSV with quoted fields and Arabic text and check exact decoded structure.
+
+Advanced:
+17. Implement a multi-input matrix/data transformation. Check dimensions and numerical outputs.
+18. Use train_test_split with a fixed seed and verify deterministic structure/ratio where the contract supports it.
+19. Build a confusion matrix and verify orientation and class counts.
+20. Run a regression/cluster/data-analysis task and validate documented numeric outputs.
+21. Build an image-matrix operation pipeline (crop/resize/threshold/convolution) and verify shape/values.
+22. Demonstrate a crypto/encoding round trip. Compare decrypt(encrypt(message)) to the original; explicitly label educational algorithms.
+23. Use JavaScript to define/export a function or class method, call a public wrapper from MS, and validate the returned value.
+24. Use a JS module with an external dependency that is explicitly configured and bundled/allowed by the application, then call its exported function from MS.
+25. In a JavaScript challenge, write and call an async function using Promise/async/await; verify the resolved value and rejection handling through the JavaScript runner. This task does not test MS-to-JS async interop: the v1 bridge is deliberately synchronous and must reject Promise-returning exports with a clear diagnostic.
+
+Task authoring principle
+-----------------------
+Provide example tasks in a consistent style:
+- Prompt: what to build, what output is required, and any required public API name.
+- Constraints: only observable contract and relevant domain constraints.
+- Tests: one or more inputs/expected outputs or shape/type assertions.
+- Success: clear statement when all tests pass.
+- Feedback: explain which output failed and why, without requiring a particular internal method.
+
+Do not make all tests exact numeric equality. Include tolerance-based, structural, shape-only, type-only, and behavioral/round-trip tests as relevant.
+
+-----------------------------------------------------------------------

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تنزيل Math Studio</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" href="./icons/icon-192.png">
+<meta name="theme-color" content="#15181d">
+<style>
+  :root{--bg:#15181d;--card:#1f252f;--line:#333d4c;--text:#e8edf5;--soft:#aab6c8;--blue:#5caaff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.8 "IBM Plex Sans Arabic","Segoe UI",system-ui,sans-serif}
+  main{max-width:640px;margin:auto;padding:32px 16px calc(32px + env(safe-area-inset-bottom))}
+  header{text-align:center}
+  header img{width:104px;height:104px;border-radius:24px}
+  h1{margin:12px 0 0;font-size:28px}
+  p.sub{margin:4px 0 20px;color:var(--soft)}
+  .btn{display:block;width:100%;margin:10px 0;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:600 16px/1.4 inherit;text-align:center;text-decoration:none;cursor:pointer}
+  .btn.main{background:var(--blue);border-color:var(--blue);color:#08121f}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 18px;margin:14px 0}
+  section.mine{border-color:var(--blue)}
+  h2{font-size:18px;margin:10px 0}
+  ol{padding-inline-start:22px;margin:8px 0 12px}
+  footer{color:var(--soft);font-size:14px;text-align:center;margin-top:24px}
+  [hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="./icons/icon-192.png" alt="أيقونة Math Studio">
+    <h1>Math Studio · استوديو الرياضيات</h1>
+    <p class="sub">مجاني، ويعمل دون إنترنت بعد التنزيل الأول. لا حساب ولا اشتراك.</p>
+  </header>
+  <button class="btn main" id="install" hidden>تثبيت التطبيق</button>
+  <a class="btn" href="./">فتح التطبيق</a>
+  <button class="btn" id="copy">نسخ رابط هذه الصفحة</button>
+
+  <section id="ios">
+    <h2>الآيفون والآيباد</h2>
+    <ol>
+      <li>افتح هذه الصفحة في متصفح <b>Safari</b>.</li>
+      <li>اضغط زر <b>المشاركة</b> (المربع ذو السهم).</li>
+      <li>اختر <b>إضافة إلى الشاشة الرئيسية</b> ثم <b>إضافة</b>.</li>
+      <li>افتح التطبيق من أيقونته، واضغط <b>تنزيل</b> لحفظ النماذج.</li>
+    </ol>
+  </section>
+  <section id="android">
+    <h2>أندرويد</h2>
+    <ol>
+      <li>افتح الصفحة في <b>Chrome</b>.</li>
+      <li>اضغط «تثبيت التطبيق» أعلاه، أو من قائمة ⋮ اختر <b>تثبيت التطبيق</b>.</li>
+      <li>افتح التطبيق واضغط <b>تنزيل</b> لحفظ النماذج.</li>
+    </ol>
+  </section>
+  <section id="desktop">
+    <h2>الحاسوب (ويندوز وماك)</h2>
+    <ol>
+      <li>افتح الصفحة في <b>Chrome</b> أو <b>Edge</b>.</li>
+      <li>اضغط «تثبيت التطبيق» أو أيقونة التثبيت في شريط العنوان.</li>
+    </ol>
+  </section>
+  <footer>أول تنزيل يحتاج إنترنت، ويُفضّل Wi-Fi.<br>إعداد الأستاذ مصطفى رحيم فندي</footer>
+</main>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {});
+  var ua = navigator.userAgent;
+  var mine = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /android/i.test(ua) ? 'android' : 'desktop';
+  var card = document.getElementById(mine);
+  card.classList.add('mine');
+  card.parentNode.insertBefore(card, document.getElementById('ios'));
+  var button = document.getElementById('install'), prompt;
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); prompt = e; button.hidden = false; });
+  button.onclick = function () { prompt.prompt(); button.hidden = true; };
+  document.getElementById('copy').onclick = function () {
+    var b = this;
+    navigator.clipboard.writeText(location.href).then(function () { b.textContent = 'نُسخ الرابط ✓'; });
+  };
+</script>
+</body>
+</html>
