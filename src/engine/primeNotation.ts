@@ -13,6 +13,11 @@ function definition(lines: string[], name: string, before: number) {
     const m = /^\s*([A-Za-z_]\w*)\s*\(\s*([A-Za-z_]\w*)\s*\)\s*=(?!=)\s*([^#]+)/.exec(lines[i].replace(/\/\/.*$/, ''));
     if (m && m[1] === name) return { variable: m[2], body: m[3].trim().replace(/;$/, ''), line: i + 1 };
   }
+  // No plain definition: `f'(x) = x^2` also tells us which function f stands for.
+  for (let i = before - 2; i >= 0; i--) {
+    const m = /^\s*([A-Za-z_]\w*)(?:'|′|″)+\s*\(\s*([A-Za-z_]\w*)\s*\)\s*=(?!=)\s*([^#]+)/.exec(lines[i].replace(/\/\/.*$/, ''));
+    if (m && m[1] === name && new RegExp(`\\b${m[2]}\\b`).test(m[3])) return { variable: m[2], body: m[3].trim().replace(/;$/, ''), line: i + 1 };
+  }
   return null;
 }
 

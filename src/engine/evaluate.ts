@@ -1222,7 +1222,25 @@ function solveDifferentialEquation(
     } else {
       const forcingConstant = asConstant(forcing);
       if (forcingConstant === null) {
-        throw new Error('For non-zero linear coefficients, this version supports constant forcing terms only.');
+        const terms: string[] = [];
+        let term: MathNode = forcing;
+        for (let k = 1; k <= 8 && term.toString() !== '0'; k++) {
+          terms.push(`(${term.toString()}) / (${a ** k})`);
+          term = simplify(math.derivative(term, independent));
+        }
+        if (term.toString() !== '0') {
+          throw new Error('For non-zero linear coefficients, this version supports polynomial forcing terms only.');
+        }
+        const particularPart = math.simplify(`-(${terms.join(' + ')})`).toString();
+        const general = `C_1*e^(${a}*${displayIndependent}) + ${particularPart}`;
+        const generalLatex = `C_1 e^{${a} ${displayIndependent}} + ${safeToTex(particularPart)}`;
+        steps.push({
+          index: 2, level: 'major', ruleId: 'ode-linear-polynomial',
+          descriptionEn: 'Add a polynomial particular solution to the homogeneous solution.',
+          descriptionAr: 'نجمع حلاً خاصاً متعدد الحدود مع حل المعادلة المتجانسة.',
+          beforeLatex: safeToTex(equation), afterLatex: `${displayDependent} = ${generalLatex}`,
+        });
+        return { text: `${dependent}(${independent}) = ${general}`, latex: `${displayDependent}(${displayIndependent}) = ${generalLatex}`, steps };
       }
       const exponential = `C_1*e^(${a}*${displayIndependent})`;
       const particular = Math.abs(forcingConstant) < 1e-12 ? '' : ` - (${forcingConstant})/(${a})`;
@@ -1238,6 +1256,28 @@ function solveDifferentialEquation(
     }
     const latex = `${displayDependent}(${displayIndependent}) = ${solutionLatex}`;
     return { text: `${dependent}(${independent}) = ${solution}`, latex, steps };
+  }
+
+  // y'' = f(x): neither y nor y' appears, so integrate twice.
+  {
+    const rest = subtractTerm(residual, 'D2', coefficientOf(residual, 'D2'));
+    const scale = asConstant(coefficientOf(residual, 'D2'));
+    const symbols = rest.filter((n: any) => n.isSymbolNode).map((n: any) => n.name);
+    if (scale && !symbols.includes('D1') && !symbols.includes(dependent) && symbols.includes(independent)) {
+      const forcing = simplify(math.parse(`-(${rest.toString()}) / (${scale})`)).toString();
+      const strip = (text: string) => text.replace(/\s*\+\s*C\s*$/, '');
+      const first = symbolicIntegrate(forcing, independent, displayIndependent);
+      const second = first && symbolicIntegrate(strip(first.text), independent, displayIndependent);
+      if (!second) throw new Error('Could not integrate the forcing term symbolically. Try a polynomial.');
+      const solution = `${strip(second.text)} + C_1*${independent} + C_2`;
+      const latex = `${displayDependent}(${displayIndependent}) = ${strip(second.latex)} + C_1 ${displayIndependent} + C_2`;
+      steps.push({
+        index: 2, level: 'major', ruleId: 'ode-double-integral',
+        descriptionEn: 'Integrate the right-hand side twice.', descriptionAr: 'نكامل الطرف الأيمن مرتين.',
+        beforeLatex: safeToTex(equation), afterLatex: latex,
+      });
+      return { text: `${dependent}(${independent}) = ${solution}`, latex, steps };
+    }
   }
 
   // Second-order homogeneous equation: a2*y'' + a1*y' + a0*y = 0.
@@ -1739,6 +1779,80 @@ function simplifySymbolicExpression(expression: string, scope: Record<string, un
   } catch {
     return { text: expression, latex: safeToTex(expression) };
   }
+}
+
+/** True when both sides agree for every value of their single free symbol. */
+function isIdentity(lhs: string, rhs: string, scope: Record<string, unknown>): boolean {
+  const free = collectFreeEquationIdentifiers([lhs, rhs], scope);
+  if (free.length !== 1) return false;
+  try {
+    const difference = math.compile(`(${lhs}) - (${rhs})`);
+    const values = [-2.3, -0.7, 0.4, 1.1, 2.9, 4.2]
+      .map((x) => Number(difference.evaluate({ ...scope, [free[0]]: x })))
+      .filter(Number.isFinite);
+    return values.length >= 3 && values.every((v) => Math.abs(v) < 1e-8);
+  } catch {
+    return false;
+  }
+}
+
+function identityRelation(lhs: string, rhs: string): ReturnType<typeof evaluateEquationRelation> {
+  const latex = '\\text{True}';
+  return {
+    status: 'ok', text: 'True', latex,
+    steps: [{
+      index: 1, level: 'major', ruleId: 'equation-identity',
+      descriptionEn: 'Both sides are equal for every value of the variable.',
+      descriptionAr: 'الطرفان متساويان لكل قيم المتغير.',
+      beforeLatex: `${safeToTex(lhs)} = ${safeToTex(rhs)}`, afterLatex: latex,
+    }],
+  };
+}
+
+const definesFunction = (lines: string[], name: string) =>
+  lines.some((l) => new RegExp(`^\\s*${name}\\s*\\(\\s*[A-Za-z_]\\w*\\s*\\)\\s*=(?!=)`).test(l));
+
+const LEIBNIZ = /\bd(?:\s*\^\s*([23])\s*\*?\s*)?([A-Za-z])\s*\/\s*d([A-Za-z])(?:\s*\^\s*([23]))?(?![A-Za-z_])/g;
+const NEWTON = /\b([A-Za-z])_(d?)dot\b/g;
+
+/** x_dot → x′(t), x_ddot → x′′(t). `x_dot = 5` stays an ordinary assignment. */
+function newtonToPrime(line: string, before: string[]): string {
+  const rest = line.replace(NEWTON, ' ');
+  return line.replace(NEWTON, (match, name, second) =>
+    definesFunction(before, name) || new RegExp(`(?<![A-Za-z_])(${name}|t)(?![A-Za-z_])`).test(rest)
+      ? `${name}${second ? '′′' : '′'}(t)` : match);
+}
+
+function derivativeAliasToPrime(line: string, before: string[]): string {
+  const text = line.replace(/;\s*$/, '').trim();
+  const leibniz = new RegExp(`^${LEIBNIZ.source}$`).exec(text);
+  if (leibniz && definesFunction(before, leibniz[2])) return `${leibniz[2]}${'′'.repeat(Number(leibniz[1] ?? 1))}(${leibniz[3]})`;
+  return line;
+}
+
+function readDifferentialEquation(lhs: string, rhs: string, before: string[], scope: Record<string, unknown>) {
+  const whole = `${lhs} = ${rhs}`;
+  let dependent = '', independent = '';
+  const diff = (name: string, variable: string, order: number) => {
+    dependent ||= name; independent ||= variable;
+    return order === 1 ? `diff(${name},${variable})` : `diff(${name},${variable},${order})`;
+  };
+  let text = whole.replace(LEIBNIZ, (m, o, name, variable) =>
+    `d${name}` in scope ? m : diff(name, variable, Number(o ?? 1)));
+  const has = (name: string, source: string) => new RegExp(`(?<![A-Za-z_])${name}(?![A-Za-z_′″])`).test(source);
+  if (!dependent) {
+    const prime = /(?<![A-Za-z_])([A-Za-z_]\w*)[′″]+(?:\s*\(\s*([A-Za-z_]\w*)\s*\))?/.exec(whole);
+    if (!prime) return null;
+    const [, name, argument] = prime;
+    const rest = whole.replace(new RegExp(`(?<![A-Za-z_])${name}[′″]+(\\s*\\([^()]*\\))?`, 'g'), ' ');
+    if (!has(name, rest) || definesFunction(before, name)) return null;
+    const variable = argument ?? (has('t', rest) && !has('x', rest) ? 't' : 'x');
+    text = text.replace(new RegExp(`(?<![A-Za-z_])${name}([′″]+)(?:\\s*\\(\\s*${variable}\\s*\\))?`, 'g'),
+      (_s, marks: string) => diff(name, variable, [...marks].reduce((n, c) => n + (c === '″' ? 2 : 1), 0)));
+  }
+  if (!dependent) return null;
+  const equation = text.replace(new RegExp(`(?<![A-Za-z_,(])${dependent}\\s*\\(\\s*${independent}\\s*\\)`, 'g'), dependent);
+  return { equation, dependent, independent };
 }
 
 function evaluateEquationRelation(
@@ -3086,6 +3200,13 @@ export function evaluateWorksheet(content: string, options: EvalOptions): Worksh
   // pen()/scan() are editor commands (handled on Run); .pen files hold ink, not code.
   content = content.replace(/^[ \t]*scan(?:[ \t]*\(\s*\))?[ \t]*;?[ \t]*$/gm, '# $&');
   content = content.startsWith('{"pen":') ? '' : content.replace(/^[ \t]*(pen|scan)\(\s*["'][^"'\n]+["']\s*\)[ \t]*;?[ \t]*$/gm, '# $&');
+  // In an equation that also contains the unknown (y'' + y = 0), every prime is a derivative.
+  content = content.split('\n').map((line) => {
+    if (line.includes('"') || findTopLevelEqualsPositions(line.replace(/'/g, '′')).length !== 1) return line;
+    const name = /(?<![\w'′])([A-Za-z_]\w*)'+(?=\s*[-+*/=(])/.exec(line)?.[1];
+    if (!name || !new RegExp(`(?<![A-Za-z_'′])${name}(?![\\w'′])`).test(line)) return line;
+    return line.replace(new RegExp(`(?<![\\w'′])${name}('+)`, 'g'), (_m, marks: string) => name + '′'.repeat(marks.length));
+  }).join('\n');
   // A prime after a name is a derivative, not the start of a string: use the prime character so the line scanners agree.
   // Quoted text is left alone: topic functions take equations such as ode="y'' + y' = 0" and read the quotes themselves.
   content = content.replace(/("(?:[^"\\\n]|\\.)*"|(?<![\w'′])'(?:[^'\\\n]|\\.)*')|(?<![\w'"])([A-Za-z_]\w*)('+)(?=\s*(?:\(|=(?!=)))/g,
@@ -3156,6 +3277,7 @@ export function evaluateWorksheet(content: string, options: EvalOptions): Worksh
     // "//" inside a string (Base64, URLs…) is text, not a comment: blank strings before searching.
     const commentIdx = blankStrings(normalized).indexOf('//');
     let exprLine = (commentIdx >= 0 ? normalized.slice(0, commentIdx) : normalized).trim();
+    if (!exprLine.includes('"')) exprLine = newtonToPrime(exprLine, content.split('\n').slice(0, lineNum - 1));
     if (!exprLine) {
       results.push({ line: lineNum, source: editorSourceLine, kind: 'comment', status: 'ok', durationMs: 0 });
       return;
@@ -3347,9 +3469,89 @@ export function evaluateWorksheet(content: string, options: EvalOptions): Worksh
       const relation = [exprLine.slice(0, eqAt), exprLine.slice(eqAt + 1)];
       const lhs = relation[0]?.trim() ?? '';
       const rhs = relation[1]?.trim() ?? '';
+      // Differential equations: dy/dx = …, x_dot = …, or an equation that also
+      // contains the unknown itself (y' + 2y = x). These go to the ODE solver.
+      const ode = readDifferentialEquation(lhs, rhs, content.split('\n').slice(0, lineNum - 1), scope);
+      if (ode) {
+        const base = { line: lineNum, source: editorSourceLine, kind: 'equation' as const };
+        const inputLatex = `${safeToTex(lhs.replace(/[′]/g, "'"))} = ${safeToTex(rhs.replace(/[′]/g, "'"))}`;
+        try {
+          const solved = solveDifferentialEquation(ode.equation, ode.dependent, ode.independent, scope);
+          results.push({ ...base, status: 'ok', text: solved.text, latex: solved.latex, inputLatex, steps: solved.steps, durationMs: performance.now() - t0 });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Differential equation solver error';
+          diagnostics.push({ id: `${options.fileId}-L${lineNum}-equation`, fileId: options.fileId, filePath: options.filePath, line: lineNum, col: 1, severity: 'error', message, source: 'math-equation' });
+          results.push({ ...base, status: 'error', error: message, inputLatex, durationMs: performance.now() - t0 });
+        }
+        return;
+      }
       // `plot expr, x = a..b` is a drawing command: its `=` is the range, not an equation.
       if (lhs && rhs && !/^plot\s/i.test(exprLine) && !isAssignmentLeftHandSide(lhs)) {
-        const equation = evaluateEquationRelation(lhs, rhs, scope, options.precision, options.numberFormat);
+        // `f'(x) = x^2`, `w'' = t^3`: any name with n primes means "the n-th
+        // derivative of the right-hand side". A constant right side (`f'(x) = 14`
+        // with f defined) stays an equation, and so does `y' = -2*y`.
+        const mark = /^([A-Za-z_]\w*)([′″]+)\s*(?:\(\s*([A-Za-z_]\w*)\s*\))?$/.exec(lhs);
+        if (mark && !new RegExp(`\\b${mark[1]}\\b`).test(rhs)) {
+          const [, name, marks, argument] = mark;
+          const order = [...marks].reduce((n, c) => n + (c === '″' ? 2 : 1), 0);
+          const base = { line: lineNum, source: editorSourceLine, kind: 'eval' as const };
+          try {
+            let node: MathNode = math.parse(expandPrimes(rhs, content.split('\n'), lineNum));
+            const symbols = node
+              .filter((n: any, _path: string, parent: any) => n.isSymbolNode && !(parent?.isFunctionNode && parent.fn === n)
+                && !(n.name in scope) && !['e', 'pi', 'i'].includes(n.name))
+              .map((n: any) => n.name as string);
+            const variable = argument ?? (symbols.includes('x') || !symbols.length ? 'x' : symbols[0]);
+            const defined = content.split('\n').slice(0, lineNum - 1)
+              .some((l) => new RegExp(`^\\s*${name}\\s*\\(\\s*[A-Za-z_]\\w*\\s*\\)\\s*=(?!=)`).test(l));
+            if (symbols.includes(variable) || !defined) {
+              const inputLatex = `${primeTex(name, order)}\\left(${safeToTex(variable)}\\right) = ${safeToTex(rhs)}`;
+              const steps: Step[] = [];
+              for (let k = 1; k <= order; k++) {
+                const next = math.simplify(math.derivative(node, variable));
+                steps.push({
+                  index: k, level: k === order ? 'major' : 'minor', ruleId: `diff-order-${k}`,
+                  descriptionEn: `Order ${k} derivative with respect to ${variable}.`,
+                  descriptionAr: `المشتقة من الرتبة ${k} بالنسبة إلى ${restoreArabicVarName(variable)}.`,
+                  beforeLatex: safeToTex(restoreArabicVars(node.toString())),
+                  afterLatex: safeToTex(restoreArabicVars(next.toString())),
+                });
+                node = next;
+              }
+              const text = restoreArabicVars(node.toString());
+              results.push({ ...base, status: 'ok', text, latex: safeToTex(text), inputLatex, steps, durationMs: performance.now() - t0 });
+              return;
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Differentiation error';
+            diagnostics.push({ id: `${options.fileId}-L${lineNum}`, fileId: options.fileId, filePath: options.filePath, line: lineNum, col: 1, severity: 'error', message, source: 'math' });
+            results.push({ ...base, status: 'error', error: message, durationMs: performance.now() - t0 });
+            return;
+          }
+        }
+
+        // `f'(x) = g(x)`: replace f'(x) by the real derivative of f before solving,
+        // otherwise f' is treated as an unknown symbol.
+        let left = lhs, right = rhs;
+        if (/[A-Za-z_]\w*[′″]+\s*\(/.test(lhs)) {
+          try {
+            const source = content.split('\n');
+            left = expandPrimes(lhs, source, lineNum);
+            right = expandPrimes(rhs, source, lineNum);
+          } catch { left = lhs; right = rhs; /* f is not defined, e.g. y'(t) = -2*y */ }
+        }
+        const equation = left !== lhs && isIdentity(left, right, scope)
+          ? identityRelation(left, right)
+          : evaluateEquationRelation(left, right, scope, options.precision, options.numberFormat);
+        if (left !== lhs && equation.steps) {
+          equation.steps = [{
+            index: 1, level: 'major' as const, ruleId: 'prime-substitution',
+            descriptionEn: 'Differentiate the defined function and substitute it into the equation.',
+            descriptionAr: 'نشتق الدالة المعرّفة ونعوّض المشتقة في المعادلة.',
+            beforeLatex: `${safeToTex(lhs)} = ${safeToTex(rhs)}`,
+            afterLatex: `${safeToTex(left)} = ${safeToTex(right)}`,
+          }, ...equation.steps.map((step, i) => ({ ...step, index: i + 2 }))];
+        }
         if (equation.status === 'unresolved') {
           diagnostics.push({
             id: `${options.fileId}-L${lineNum}-equation`, fileId: options.fileId, filePath: options.filePath,
@@ -3634,6 +3836,9 @@ export function evaluateWorksheet(content: string, options: EvalOptions): Worksh
       }
       return;
     }
+
+    // A lone dy/dx, d^2y/dx^2, x_dot or x_ddot of a defined function is a derivative.
+    exprLine = derivativeAliasToPrime(exprLine, content.split('\n').slice(0, lineNum - 1));
 
     // f'(x), f''(x), … in mathematical notation
     if (hasPrime(exprLine)) {
