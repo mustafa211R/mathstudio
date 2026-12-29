@@ -1,13 +1,10 @@
-import { Capacitor } from '@capacitor/core';
 import { createWorker } from 'tesseract.js';
 import type { Box } from './ocrClient';
 
 /** Offline Arabic + English text OCR; assets are copied by scripts/setup-model.mjs. */
 export async function createTextOcr() {
   const base = new URL(`${import.meta.env.BASE_URL}tesseract`, window.location.href).href;
-  const worker = await createWorker(['ara', 'eng'], 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base,
-    // iOS: a blob: worker cannot reliably load scripts from the capacitor:// origin.
-    workerBlobURL: Capacitor.getPlatform() !== 'ios' });
+  const worker = await createWorker(['ara', 'eng'], 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base, gzip: false });
   return {
     async read(src: HTMLCanvasElement, b: Box) {
       const k = Math.max(1, 64 / b.h), c = document.createElement('canvas');

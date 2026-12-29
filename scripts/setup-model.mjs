@@ -2,7 +2,8 @@
 // Usage: npm run setup:model [-- "folder with the 3 files"]   (default folder: model-download)
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, readdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,9 +27,16 @@ for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'])
 
 // Offline text OCR (Arabic + English) assets, taken from node_modules.
 await mkdir(join(root, 'public/tesseract'), { recursive: true });
-const assets = ['tesseract.js/dist/worker.min.js', '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', '@tesseract.js-data/ara/4.0.0_best_int/ara.traineddata.gz',
+const assets = ['tesseract.js/dist/worker.min.js', 
   ...(await readdir(join(root, 'node_modules/tesseract.js-core'))).filter(f => /^tesseract-core.*\.(js|wasm)$/.test(f)).map(f => `tesseract.js-core/${f}`)];
 for (const a of assets) await copyFile(join(root, 'node_modules', a), join(root, 'public/tesseract', a.split('/').pop()));
+// Language data is stored unpacked: Android's build tool unzips `.gz` assets and drops
+// the suffix, so the app could not find `*.traineddata.gz` and scan() waited forever.
+for (const lang of ['eng', 'ara']) {
+  const packed = await readFile(join(root, `node_modules/@tesseract.js-data/${lang}/4.0.0_best_int/${lang}.traineddata.gz`));
+  await writeFile(join(root, `public/tesseract/${lang}.traineddata`), gunzipSync(packed));
+  await rm(join(root, `public/tesseract/${lang}.traineddata.gz`), { force: true });
+}
 
 const hook = process.env.npm_lifecycle_event;
 // From the folder you run npm in, so relative and absolute Windows paths both work.

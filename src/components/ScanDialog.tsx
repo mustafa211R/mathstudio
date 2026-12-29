@@ -107,7 +107,15 @@ export default function ScanDialog({ name, lang, onDone, onClose, sourceDataUrl,
     let text: Awaited<ReturnType<typeof createTextOcr>> | null = null;
     try {
       setStatus(t('جارٍ تحميل محرك النص…', 'Loading the text engine…'));
-      text = await createTextOcr();
+      // Never wait forever: without the text engine, formulas are still read.
+      const loading = createTextOcr();
+      let timer = 0;
+      text = await Promise.race([
+        loading,
+        new Promise<null>((resolve) => { timer = window.setTimeout(() => resolve(null), 30000); }),
+      ]).catch(() => null);
+      window.clearTimeout(timer);
+      if (!text) void loading.then((late) => late.close()).catch(() => undefined);
       const targets = areas.length ? [...areas].sort((a, b) => a.page - b.page || a.y - b.y) : sheets.map((c, page) => ({ page, x: 0, y: 0, w: c.width, h: c.height }));
       const out: string[] = [];
       for (let k = 0; k < targets.length; k++) {
@@ -121,7 +129,7 @@ export default function ScanDialog({ name, lang, onDone, onClose, sourceDataUrl,
         for (let i = 0; i < found.length; i++) {
           if (stopped.current) return;
           setStatus(`${t('منطقة', 'Area')} ${k + 1}/${targets.length} · ${t('سطر', 'line')} ${i + 1}/${found.length}`);
-          const words = await text.read(crop, found[i]);
+          const words = text ? await text.read(crop, found[i]) : { text: '', confidence: 0 };
           if (isProse(words.text, words.confidence) || (found[i].red && /[\u0621-\u064A]/.test(words.text))) out.push(`# ${words.text}${words.confidence < 70 ? '   (نص بخط اليد — راجع)' : ''}`);
           else {
             const read = await math.read(crop, found[i]);
